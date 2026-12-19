@@ -286,6 +286,140 @@ function mountField(canvas, host) {
 }
 
 /* ======================================================================== */
+/* The dithered handoff                                                      */
+/*                                                                           */
+/* The bridge band between the intro and the notes dissolves the ink mass    */
+/* into paper with a per-cell random threshold — the dizzy dither mode of    */
+/* the plates — over a slowly waving density, so the fade stays organic at   */
+/* every scale and its edge wanders like the field's silhouette. A single    */
+/* editorial marquee drifts through the solid band at a steady crawl that    */
+/* answers to scroll velocity.                                               */
+/* ======================================================================== */
+
+function mountBridge(canvas, host) {
+  const context = canvas.getContext('2d');
+  const marquee = host.querySelector('.bridge-marquee');
+  const track = host.querySelector('.bridge-marquee__track');
+
+  /* The drifting line speaks the edition's motif, one phrase per note. */
+  if (track && track.childElementCount === 0) {
+    const seq = STORIES
+      .map((story) => `${escapeHTML(story.verb ? `Make it ${story.verb}` : 'Make it.')}<i class="bridge-marquee__sep"></i>`)
+      .join('');
+    track.innerHTML = `<span class="bridge-marquee__seq">${seq}</span><span class="bridge-marquee__seq">${seq}</span>`;
+  }
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+
+  function paint() {
+    const rect = host.getBoundingClientRect();
+    width = Math.max(1, Math.round(rect.width));
+    height = Math.max(1, Math.round(rect.height));
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.clearRect(0, 0, width, height);
+
+    const cell = width < 700 ? 8 : 12;
+    const cols = Math.ceil(width / cell);
+    const rows = Math.ceil(height / cell);
+    const topRows = Math.max(4, Math.round(rows * .22));
+    const bottomRows = Math.max(6, Math.round(rows * .45));
+    const solidRows = Math.max(4, rows - topRows - bottomRows);
+
+    /* Density per cell: a short ramp up from a light spray (so the seam under
+       the hero's jagged silhouette never shows a hard edge), a solid band that
+       carries the marquee, then a long ramp down — the exhale into paper.
+       A slow two-axis wave rides on top so the dissolve edge wanders like the
+       field's own silhouette. Cells are chosen with a per-cell random threshold
+       — the plates' dizzy mode — because ordered matrices band into stripes on
+       a flat ramp, while scatter keeps the fade organic at every density. */
+    const densityAt = (col, row) => {
+      if (row >= topRows && row < topRows + solidRows) return 1;
+      const base = row < topRows
+        ? .28 + .72 * ((row + .5) / topRows)
+        : Math.max(0, 1 - (row - topRows - solidRows + .5) / bottomRows);
+      const wave = Math.sin(col * .19 + row * .11) * Math.cos(col * .083 - row * .16);
+      return clamp(base + wave * .15, 0, 1);
+    };
+
+    const hashAt = (col, row) => {
+      let h = (Math.imul(col, 374761393) + Math.imul(row, 668265263)) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    };
+
+    context.fillStyle = INK;
+    for (let row = 0; row < rows; row += 1) {
+      const y = row * cell;
+      for (let col = 0; col < cols; col += 1) {
+        if (hashAt(col, row) < densityAt(col, row)) context.fillRect(col * cell, y, cell, cell);
+      }
+    }
+
+    /* Registration ticks across the solid band, drawn like the field's own. */
+    context.fillStyle = 'rgba(244, 243, 238, 0.22)';
+    for (let row = topRows; row <= topRows + solidRows; row += 1) {
+      for (let col = 0; col <= cols; col += 1) {
+        context.fillRect(col * cell - 1.5, row * cell - 1.5, 3, 3);
+      }
+    }
+
+    if (marquee) marquee.style.top = `${Math.round((topRows + solidRows / 2) * cell)}px`;
+  }
+
+  let resizeFrame = 0;
+  const rebuild = () => {
+    if (resizeFrame) cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; paint(); });
+  };
+  new ResizeObserver(rebuild).observe(host);
+  window.addEventListener('resize', rebuild);
+  paint();
+
+  if (!track || prefersReducedMotion) return;
+
+  let offset = 240;
+  let lastTime = 0;
+  let lastScrollY = window.scrollY;
+  let velocity = 0;
+  let running = false;
+
+  function step(now) {
+    if (!running) return;
+    const delta = lastTime ? Math.min(.05, (now - lastTime) / 1000) : 1 / 60;
+    lastTime = now;
+    const scrollY = window.scrollY;
+    const instant = (scrollY - lastScrollY) / delta;
+    lastScrollY = scrollY;
+    velocity += (instant - velocity) * Math.min(1, delta * 5);
+    offset += (26 + clamp(velocity * .32, -260, 260)) * delta;
+    const half = track.scrollWidth / 2;
+    if (half > 1) {
+      offset = ((offset % half) + half) % half;
+      track.style.transform = `translate3d(${-offset}px, 0, 0)`;
+    }
+    requestAnimationFrame(step);
+  }
+
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting && !running) {
+      running = true;
+      lastTime = 0;
+      lastScrollY = window.scrollY;
+      requestAnimationFrame(step);
+    } else if (!entry.isIntersecting) {
+      running = false;
+    }
+  }).observe(host);
+}
+
+/* ======================================================================== */
 /* Notes — image-led index, cursor preview, and fullscreen editorial stories */
 /* ======================================================================== */
 
@@ -728,3 +862,5 @@ syncNavigationDock();
 buildRows();
 const field = document.querySelector('.field');
 if (field) mountField(field, field.closest('.panel--intro'));
+const bridgeCanvas = document.querySelector('.bridge-canvas');
+if (bridgeCanvas) mountBridge(bridgeCanvas, bridgeCanvas.closest('.dither-bridge'));
