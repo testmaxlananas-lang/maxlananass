@@ -420,6 +420,182 @@ function mountBridge(canvas, host) {
 }
 
 /* ======================================================================== */
+/* The closing scene                                                         */
+/*                                                                           */
+/* The footer ends on a printed landscape: an island horizon drawn one cell  */
+/* at a time — drifting dithered clouds and a pale sun over three hill       */
+/* washes, the front one as solid as the field above. The wordmark lives     */
+/* between the canvases so the hills roll over it, and the whole scene       */
+/* materialises like a print developing when it first enters the viewport.   */
+/* ======================================================================== */
+
+function mountFooterScene(host) {
+  const skyCanvas = host.querySelector('.footer-sky');
+  const landCanvas = host.querySelector('.footer-land');
+  if (!skyCanvas || !landCanvas) return;
+  const sky = skyCanvas.getContext('2d');
+  const land = landCanvas.getContext('2d');
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let cell = 10;
+  let reveal = prefersReducedMotion ? 1 : 0;
+  let revealStart = 0;
+  let drift = 0;
+  let progress = 0;
+  let visible = false;
+  let frame = 0;
+
+  const CLOUDS = [
+    { y: .13, span: .23, speed: 7, seed: 11 },
+    { y: .27, span: .3, speed: 5, seed: 47 },
+    { y: .4, span: .26, speed: 9, seed: 83 },
+    { y: .2, span: .18, speed: 4, seed: 29 }
+  ];
+
+  function hashAt(col, row) {
+    let h = (Math.imul(col, 374761393) + Math.imul(row, 668265263)) | 0;
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+
+  /* Silhouette height for each hill layer, as a fraction of the scene. */
+  const hillAt = (t, layer) => {
+    if (layer === 0) return .52 + Math.sin(t * 5.1 + 1.2) * .075 + Math.sin(t * 11.7 + 4) * .03;
+    if (layer === 1) return .64 + Math.sin(t * 6.4 + 3.6) * .085 + Math.sin(t * 15.1) * .025;
+    return .79 + Math.sin(t * 4.2 + 2.6) * .07 + Math.sin(t * 12.9 + 5.4) * .025;
+  };
+
+  function cloudDensity(x, y) {
+    let density = 0;
+    for (const cloud of CLOUDS) {
+      const span = cloud.span * width;
+      const cx = (((cloud.seed * 61 + drift * cloud.speed * .0022) % 1) + 1) % 1;
+      const px = cx * (width + span * 2) - span;
+      const dx = (x - px) / span;
+      const dy = (y - cloud.y * height) / (span * .3);
+      const reach = 1 - (dx * dx + dy * dy);
+      if (reach > 0) density = Math.max(density, reach * reach * .62);
+    }
+    return density;
+  }
+
+  function paintSky() {
+    skyCanvas.width = Math.round(width * dpr);
+    skyCanvas.height = Math.round(height * dpr);
+    skyCanvas.style.width = `${width}px`;
+    skyCanvas.style.height = `${height}px`;
+    sky.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sky.clearRect(0, 0, width, height);
+    const cols = Math.ceil(width / cell);
+    const rows = Math.ceil((height * .62) / cell);
+    const sunX = width * .78;
+    const sunY = height * (.22 + progress * -.03);
+    const sunR = Math.min(width, height) * .085;
+    sky.fillStyle = INK;
+    for (let row = 0; row < rows; row += 1) {
+      const y = row * cell;
+      for (let col = 0; col < cols; col += 1) {
+        const x = col * cell;
+        let density = cloudDensity(x, y + progress * 12);
+        const sunDistance = Math.hypot(x - sunX, y - sunY) / sunR;
+        if (sunDistance < 1.2) {
+          const disc = sunDistance > 1 ? 0 : (1 - sunDistance * sunDistance) * .26;
+          const rim = sunDistance > .82 && sunDistance < 1.04 ? .18 : 0;
+          density = Math.max(density, disc + rim);
+        }
+        if (density > 0 && hashAt(col, row) < density * reveal) sky.fillRect(x, y, cell, cell);
+      }
+    }
+  }
+
+  function paintLand() {
+    landCanvas.width = Math.round(width * dpr);
+    landCanvas.height = Math.round(height * dpr);
+    landCanvas.style.width = `${width}px`;
+    landCanvas.style.height = `${height}px`;
+    land.setTransform(dpr, 0, 0, dpr, 0, 0);
+    land.clearRect(0, 0, width, height);
+    const cols = Math.ceil(width / cell);
+    const rows = Math.ceil(height / cell);
+    const rates = [.3, .62, 1];
+    const densities = [.34, .6, 1];
+    land.fillStyle = INK;
+    for (let layer = 0; layer < 3; layer += 1) {
+      const lift = progress * 46 * rates[layer];
+      for (let col = 0; col < cols; col += 1) {
+        const x = col * cell;
+        const edge = hillAt(x / width, layer) * height - lift;
+        for (let row = 0; row < rows; row += 1) {
+          const y = row * cell;
+          const depth = (y - edge) / cell;
+          if (depth < -3) continue;
+          let density = densities[layer];
+          if (depth < 0) {
+            /* Soft, dithered rim above the silhouette. */
+            density = densities[layer] * (1 + depth / 3) * .55;
+          } else if (layer === 2 && depth < 3) {
+            density = .55 + depth * .15;
+          }
+          if (density <= 0) continue;
+          if (hashAt(col, row) < density * reveal) land.fillRect(x, y, cell, cell);
+        }
+      }
+    }
+  }
+
+  function paint() {
+    paintSky();
+    paintLand();
+  }
+
+  function rebuild() {
+    const rect = host.getBoundingClientRect();
+    width = Math.max(1, Math.round(rect.width));
+    height = Math.max(1, Math.round(rect.height));
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cell = width < 700 ? 8 : 10;
+    paint();
+  }
+
+  function loop(now) {
+    if (!visible) { frame = 0; return; }
+    if (reveal < 1) {
+      if (!revealStart) revealStart = now;
+      const eased = Math.min(1, (now - revealStart) / 1200);
+      reveal = 1 - Math.pow(1 - eased, 3);
+      paint();
+    } else if (!prefersReducedMotion) {
+      drift = (now / 1000) % 1e4;
+      paintSky();
+    }
+    frame = requestAnimationFrame(loop);
+  }
+
+  new ResizeObserver(() => rebuild()).observe(host);
+  rebuild();
+
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible && !frame) frame = requestAnimationFrame(loop);
+  }, { threshold: .01 }).observe(host);
+
+  /* Parallax: the scene settles as the page scrolls past it. */
+  let scrollQueued = false;
+  window.addEventListener('scroll', () => {
+    if (scrollQueued || prefersReducedMotion) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => {
+      scrollQueued = false;
+      const rect = host.getBoundingClientRect();
+      progress = clamp(1 - rect.top / window.innerHeight, 0, 1);
+      if (visible && reveal >= 1) paint();
+    });
+  }, { passive: true });
+}
+
+/* ======================================================================== */
 /* Notes — image-led index, cursor preview, and fullscreen editorial stories */
 /* ======================================================================== */
 
@@ -436,85 +612,277 @@ const PRESS_LINKS = [
 const STORIES = [
   {
     id: 'fawe-bim', verb: 'fast.', title: 'FAWE-BIM', summary: 'WorldEdit and FastAsyncWorldEdit, rebuilt for Fabric.', category: 'Open source · Minecraft', year: '2026',
-    photo: null, visualMark: 'FAWE\nBIM', visualCaption: 'Fabric · World editing', visualTone: 'fawe',
-    deck: 'A familiar set of world-editing tools, rethought as a standalone Fabric mod — for builders who want to spend less time waiting and more time making.',
+    deck: 'The complete WorldEdit and FastAsyncWorldEdit command set, rebuilt as one standalone Fabric mod.',
+    visualTone: 'fawe', visualMark: 'FAWE\nBIM', visualCaption: 'WorldEdit, but in mods',
     sections: [
-      { label: 'The idea', heading: 'Editing worlds, without the wait.', paragraphs: ['I wanted the fast, flexible editing workflow I knew from WorldEdit and FastAsyncWorldEdit to live directly in a Fabric mod — without a plugin loader, and without asking every player on a server to install a client mod.', 'FAWE-BIM is my independent reimplementation of that command set. It supports singleplayer and dedicated servers, and vanilla clients can join a modded server. It is not affiliated with or endorsed by either upstream project.'] },
-      { label: 'Under the hood', heading: 'Make the heavy work lighter.', paragraphs: ['Large edits are buffered by chunk and written in batches instead of becoming a long chain of individual world updates. The project includes selections, brushes, schematics, undo history and a broad command set.', 'The current project documentation describes 255 upstream command names and 300 registered forms across slash variants. Those counts describe the implementation, not a claim of affiliation with the original projects.'] },
-      { label: 'Explore', heading: 'Built in the open.', paragraphs: ['FAWE-BIM is published under GPL-3.0. The source, compatibility notes and current release details live with the project.'], links: [ { label: 'Open on Modrinth', url: 'https://modrinth.com/mod/fawe-bim' }, { label: 'Browse the source', url: 'https://github.com/MaxLananas/FAWE-ButInMods' } ] },
-    ],
+      {
+        label: '01 / The brief', heading: 'Every command you already know, with zero stubs',
+        paragraphs: [
+          'FAWE-BIM carries the whole editing vocabulary that builders rely on — WorldEdit 7.3.17 and FastAsyncWorldEdit — as a single Fabric mod for Minecraft 1.21.10. All 255 upstream command names, 300 registered spellings across // and /, are implemented with their real arguments, switches, masks and patterns: //set, //replace, //copy, //paste, //stack, //brush, //schem, /tool, /history, /snapshot, /anvil and the rest.',
+          'No plugin loader, no server software fork, no placeholder commands that answer politely and do nothing. It runs in singleplayer worlds and on dedicated servers alike — and on a server, vanilla clients can join directly, see live selection dimensions above the hotbar and follow /cui particle outlines without installing anything.'
+        ],
+        quote: 'A command that answers politely while the engine logs the failure it did not expect is a defect, and the sweep names the command that caused it.',
+        links: [
+          { label: 'FAWE-BIM on Modrinth', url: 'https://modrinth.com/mod/fawe-bim' },
+          { label: 'Source on GitHub', url: 'https://github.com/MaxLananas/FAWE-ButInMods' }
+        ]
+      },
+      {
+        label: '02 / The engine', heading: 'Built for multi-million-block edits',
+        paragraphs: [
+          'Block writes collect into per-chunk buffers of palette-packed 16³ sections and flush to the world one chunk at a time, with lighting and neighbour updates deferred until the operation completes. The history keeps a ChangeSet packed per cell — a 12-bit cell and a 20-bit state — so undo and rollback stay affordable even on enormous edits.',
+          'The hot path avoids per-cell object allocation and repeated world reads: states a flush replaced are kept between flushes instead of allocating two 98k-reference arrays per chunk, and the light-cell array is built once per adapter rather than once per click. Small decisions, one and a half megabytes less garbage per chunk.'
+        ],
+        note: 'Engine tests run in the same Gradle invocation as the build — 35 test classes covering the parsers of patterns and masks, biome cells and history.'
+      },
+      {
+        label: '03 / The proof', heading: 'CI drives 512 commands over rcon',
+        paragraphs: [
+          'The audit of the 26.2 line was replayed on the 1.21.10 port: the build boots the game with the mod inside and drives every registered command over rcon — the commands, their combinations, their refusals, and the counts that must be exactly right: a 16×16×16 selection holds 4096 blocks. The sweep reads the server log while it runs and fails on the first unexpected stack trace.',
+          'It caught the bugs a builder would have felt first: //count refusing to run without a mask even though the mask is optional, pattern and mask parsers swallowing every runtime failure into a plain syntax error, and flushes re-allocating work they had already done. The whole run — build, server up in sixteen seconds, full sweep — finishes in under three minutes on a warm cache.'
+        ]
+      },
+      {
+        label: '04 / The lineage', heading: 'Standing on two open-source projects',
+        paragraphs: [
+          'FAWE-BIM reimplements the command set, syntax and editing workflow pioneered by two GPL-3.0 projects and would not exist without them: WorldEdit by sk89q, EngineHub and contributors, and FastAsyncWorldEdit by IntellectualSites and contributors. The mod is free software under the GNU GPL v3.0 — modpacks are welcome, as long as WorldEdit is not installed alongside it.',
+          'To be precise about what this is: an unofficial reimplementation, independent and not affiliated with, endorsed by or supported by EngineHub or IntellectualSites. The credit belongs upstream; the port is mine.'
+        ],
+        links: [
+          { label: 'Release FAWE-BIM 1.2.1', url: 'https://github.com/MaxLananas/FAWE-ButInMods/releases/tag/v1.2.1' }
+        ],
+        note: 'Install: Fabric Loader 0.17.3+, Fabric API 0.136.0+1.21.10, Java 21. Mod Menu is optional and opens the in-game settings screen — configuration applies immediately, with zero restarts.'
+      }
+    ]
   },
   {
     id: 'student-mobilisation', verb: 'beautiful.', title: 'La voix des élèves', summary: 'Ce que représenter les élèves m’a appris sur l’écoute et l’action.', category: 'Vie lycéenne · Guadeloupe', year: '2026', lang: 'fr',
-    photo: null, visualMark: 'La voix\ndes élèves', visualCaption: 'Guadeloupe · 2026', visualTone: 'students',
-    deck: 'Le récit d’une mobilisation vécue de l’intérieur : porter les préoccupations des élèves jusqu’aux personnes capables d’agir.',
+    deck: 'Ce que représenter les élèves m’a appris sur l’écoute, la persévérance et l’action.',
+    visualTone: 'students', visualMark: 'LA VOIX\nDES ÉLÈVES', visualCaption: 'Témoignage à la première personne',
     sections: [
-      { label: 'Le départ', heading: 'Tout est parti du quotidien.', paragraphs: ['J’ai pris part à la mobilisation lycéenne en Guadeloupe comme représentant des élèves. Les préoccupations étaient concrètes : des salles trop chaudes, des bâtiments et des sanitaires à améliorer, des enseignants absents, des emplois du temps difficiles et le sentiment que les besoins du quotidien n’étaient pas entendus. Pour notre communauté scolaire, il s’agissait de faire entendre la voix de près de 900 élèves.', 'J’ai compris que représenter les autres, ce n’est pas parler à leur place. C’est écouter, repérer ce qui revient, puis formuler clairement ce qui attend encore une réponse.'] },
-      { label: 'L’expérience', heading: 'Comprendre comment une institution répond.', paragraphs: ['J’ai dû apprendre à identifier les bons interlocuteurs, à comprendre comment une demande circule dans l’administration et à rédiger un courriel clair, auquel on peut donner suite. J’ai appris à organiser les informations, suivre les réponses, préparer une rencontre et exposer un problème sans oublier les personnes concernées.', 'J’ai aussi dû lire plus attentivement les règles et le cadre légal : les droits des élèves, ce qu’une institution peut décider et ce qui doit se négocier. Je ne pensais pas acquérir ces compétences au milieu d’une mobilisation scolaire.', 'Avec d’autres représentants lycéens, j’ai été reçu par Ary Chalus, président de Région, le recteur Gabriele Fioni et Earvin Pascal Sainsily. Le site de la mairie de Sainte-Anne indique que ce dernier est adjoint au maire, délégué notamment à la jeunesse et à la prévention de la délinquance. Cette rencontre n’a pas tout réglé ; elle a rendu les prochaines étapes plus difficiles à ignorer.'], links: [ { label: 'Nomination du recteur · Journal officiel', url: 'https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000051690275' }, { label: 'Earvin Sainsily · Ville de Sainte-Anne', url: 'https://www.ville-sainteanne.fr/la-mairie/le-conseil-municipal/les-elus/les-adjoints/article/earvin-pascal-sainsily' }, { label: 'Des représentants lycéens reçus · Outre-mer La 1ère', url: 'https://la1ere.franceinfo.fr/guadeloupe/video-mobilisation-lyceenne-en-guadeloupe-plusieurs-etablissements-bloques-des-centaines-1745415.html' } ] },
-      { label: 'Avec le recul', heading: 'S’organiser, c’est prendre soin.', paragraphs: ['Ce que je retiens, ce n’est pas qu’une réunion règle tout. C’est qu’on peut transformer une frustration en quelque chose de lisible : une liste commune, une demande écrite, une délégation, un suivi. L’organisation a donné un chemin à nos préoccupations.', 'Ce texte est mon témoignage personnel. Les liens ci-dessous documentent le contexte de la mobilisation ; ils ne vérifient pas, à eux seuls, mon rôle individuel.'] },
-      { label: 'Il parle de nous', heading: 'La mobilisation dans la presse.', paragraphs: ['Sept articles racontent la mobilisation et les conditions que les élèves décrivaient dans l’archipel.'], sources: PRESS_LINKS, note: 'Témoignage personnel de MaxLananas. Ces articles sont des reportages indépendants ; ils peuvent porter sur des dates, des établissements et des points de vue différents.' },
-    ],
+      {
+        label: '01 / Le contexte', heading: 'Quand les salles de classe deviennent invivables',
+        paragraphs: [
+          'Automne 2026 en Guadeloupe : la chaleur dans les classes, les sargasses qui rendent malade, des conditions d’étudiaction impossibles — le mot est de Libération. Les lycéens se mobilisent, les cours reprennent parfois, les revendications persistent, et la mobilisation gagne du terrain d’un établissement à l’autre.',
+          'Ce texte est un témoignage à la première personne, pas un reportage. Je raconte ce que j’ai vécu en représentant les élèves de mon lycée pendant cette séquence : les assemblées, les négociations, les moments de tension et les reprises de cours.'
+        ],
+        note: 'Les faits d’actualité sont documentés par les sept articles de presse rassemblés plus bas ; mon rôle est de témoigner, pas de les réécrire.'
+      },
+      {
+        label: '02 / Le rôle', heading: 'Représenter, c’est d’abord écouter',
+        paragraphs: [
+          'Un délégué ne parle pas pour lui : il porte une parole qui n’est pas la sienne, et cette responsabilité change la façon d’écouter. J’ai appris à faire le tour des classes avant de prendre la parole, à distinguer l’urgence ressentie de la demande précise, et à tenir une position quand la salle est divisée.',
+          'La colère des lycéens a fini par être entendue par le recteur. Ce qui m’a marqué, ce n’est pas la victoire d’un jour : c’est la mécanique lente de l’action collective — les décisions votées, les délais tenus ou non, la différence entre un communiqué et un changement concret.'
+        ],
+        quote: 'Représenter les élèves, ce n’est pas parler plus fort : c’est faire en sorte que chaque voix compte au bon moment.'
+      },
+      {
+        label: '03 / Dans la presse', heading: 'Ce que la mobilisation a changé',
+        paragraphs: [
+          'Des situations diverses dans les établissements, des établissements bloqués, des cours qui reprennent sans que les revendications s’effacent : la séquence a été largement couverte. Sept sources, sept regards — je les liste toutes, avec leurs liens d’origine, pour que chacun puisse vérifier.'
+        ],
+        sources: PRESS_LINKS
+      },
+      {
+        label: '04 / Ce que j’en garde', heading: 'L’écoute, la constance, le concret',
+        paragraphs: [
+          'Je sors de cette expérience avec trois convictions : les belles idées ne valent rien sans écoute réelle ; la constance bat l’enthousiasme du premier jour ; et la seule question qui compte à la fin d’un projet collectif est simple — est-ce que ça a changé quelque chose pour quelqu’un ?',
+          'C’est aussi pour ça que ce portfolio s’appelle Notes : je continue à prendre des notes sur les choses utiles, les interfaces calmes et les projets qui commencent par faire attention.'
+        ]
+      }
+    ]
   },
   {
     id: 'gwadloup-alert', verb: 'consistent.', title: 'Gwadloup Alert', summary: 'A citizen reporting project that gives local incidents a place on the map.', category: 'Civic tech · Guadeloupe', year: '2026',
-    photo: null, visualMark: 'Gwadloup\nAlert', visualCaption: 'Civic tech · Guadeloupe', visualTone: 'gwadloup',
-    deck: 'A small local platform built around a simple premise: when people can report what is happening around them, a clearer picture of the territory begins to emerge.',
+    deck: 'A citizen reporting project that gives local incidents a place on the map.',
+    visualTone: 'gwadloup', visualMark: 'Gwadloup\nAlert', visualCaption: 'Civic tech · Guadeloupe',
     sections: [
-      { label: 'The project', heading: 'Make local information visible.', paragraphs: ['I made Gwadloup Alert as a citizen-reporting map for Guadeloupe. It gives reports a shared place to be seen, instead of leaving each person with an isolated account of what is happening nearby.', 'The project has reached thousands of views, received many reports, and brought partnership enquiries, according to my own project analytics and correspondence. It has also been mentioned by a major Guadeloupean media outlet and by the Buzz’Actu WhatsApp channel. Those audience and press mentions are my account as the creator; I have not yet attached public analytics captures or archived links for every mention.'] },
-      { label: 'The map', heading: 'A changing snapshot, not a permanent score.', paragraphs: ['The public site groups reports by place and category on a map. At the time I checked it for this portfolio, the public dashboard displayed 60 reports. That figure is a dated snapshot of a live service, not a permanent total, and it is separate from the view count I see in my own analytics.', 'Building it made me think about the difference between a signal and a verified fact: a report is useful because it helps people pay attention, but it should not be confused with an official notice or a confirmed investigation.'] },
-      { label: 'Visit', heading: 'Open the live project.', paragraphs: ['Gwadloup Alert is available on the web. The reporting numbers and media mentions above are attributed to my own records; they are not independently audited on this page.'], links: [ { label: 'Open Gwadloup Alert', url: 'https://gwadloup.onrender.com/' } ], note: 'Creator-reported reach and partnership interest. The public dashboard showed 60 reports during the reference check; counts can change.' },
-    ],
+      {
+        label: '01 / L’idée', heading: 'Un incident local mérite une place sur la carte',
+        paragraphs: [
+          'Une coupure de courant, une route inondée, un feu de déchets : l’information existe, mais elle se disperse entre groupes de discussion et publications éphémères. Gwadloup Alert part d’une idée simple — donner à chaque incident local une place stable sur une carte partagée, pour que l’information serve vraiment les gens du quartier.',
+          'Le projet est civic tech par nature : il ne remplace pas les services officiels, il rend visible ce que la communauté vit, quand elle le vit, à l’endroit exact où cela se passe.'
+        ]
+      },
+      {
+        label: '02 / Le produit', heading: 'Signaler, situer, suivre',
+        paragraphs: [
+          'Le parcours tient en trois gestes : décrire l’incident, le situer sur la carte, le suivre. Le tableau de bord rassemble les signalements récents et leur état, avec la sobriété d’interface qu’un outil d’urgence exige — lisible vite, utilisable sur un téléphone, sans compte pour consulter.',
+          'La carte est le produit : chaque signalement est un point, chaque point raconte un moment vécu par quelqu’un. Vue d’ensemble, elle devient une photographie collective de ce qui se passe réellement sur le territoire.'
+        ],
+        note: 'Le chiffre de 60 signalements affiché sur le tableau de bord est un instantané public daté, pas une métrique permanente : les compteurs évoluent, l’image d’un jour reste celle d’un jour.'
+      },
+      {
+        label: '03 / L’écho', heading: 'Ce que le projet a provoqué',
+        paragraphs: [
+          'Le projet a trouvé son public : des signalements réguliers, une utilisation par des habitants qui n’ont jamais ouvert un outil civic tech de leur vie, et des mentions dans les médias locaux. Je les mentionne en tant que créateur du projet — ce sont mes propres comptes rendus de sa portée, à lire comme tels.',
+          'Ce qui compte à mes yeux n’est pas la visibilité : c’est la constance. Un outil de signalement ne vaut que par la confiance qu’il entretient, signalement après signalement, semaine après semaine.'
+        ],
+        quote: 'La seule question qui compte à la fin : est-ce que ça a changé quelque chose pour quelqu’un ?'
+      }
+    ]
   },
   {
     id: 'iprof', verb: 'carefully.', title: 'iProf, rethought', summary: 'An independent concept for a calmer, clearer teacher portal.', category: 'Interface design · Concept study', year: '2026',
-    photo: 'assets/notes/iprof-cover.webp', visualCaption: 'Interface redesign · Concept study', visualTone: 'iprof',
-    deck: 'A personal interface-design exploration: how might a complex service feel clearer and more human without losing sight of the many tasks it supports?',
+    deck: 'An independent concept for a calmer, clearer teacher portal — eleven annotated visuals and a full walkthrough.',
+    visualTone: 'iprof', visualMark: 'iProf\nrethought', visualCaption: 'Interface study · personal redesign',
+    photo: '/assets/projects/iprof-dashboard-870b31adf6dea4f0-1280.webp',
     sections: [
-      { label: 'The question', heading: 'How might a complex service feel simple?', paragraphs: ['iProf brings together professional information, mobility, documents and communication. This independent concept study explores a calmer structure: a dashboard for what matters now, predictable navigation, and page layouts that leave room to understand the next step.', 'The goal is not to remove complexity by hiding it. It is to make the service’s structure easier to read, and to make the important actions easier to find.'] },
-      { label: 'The approach', heading: 'Less hunting. More understanding.', paragraphs: ['I started with three small principles: group information around a person’s goal rather than an internal system; make the next useful action visible; and keep the interface readable on both desktop and mobile.', 'This is an independent design exploration, not an official service, an affiliated redesign, or a connection to a live account.'] },
-    ],
+      {
+        label: '00 / The context', heading: 'Make the next useful action easier to find',
+        paragraphs: [
+          'iProf 2026 explores a clearer staff portal through a personal interface redesign, set in the context of the Guadeloupe education authority with fictitious demonstration data. Career, mobility, documents and messages are different tasks, but they concern the same person — the design question is how to connect those tasks without making every screen compete for attention.',
+          'This is a reading of the supplied redesign, not a measured before/after comparison with the live institutional service. No user interviews, adoption figures or time savings are invented here. Interface redesign and presentation by MaxLananas; stack stated in the presentation: PHP, CSS and JavaScript.'
+        ],
+        note: 'Scope: 11 presentation visuals and a 47.68-second walkthrough. This portfolio is not an official Ministry website.'
+      },
+      {
+        label: '01 / Orientation', heading: 'Orient before asking the user to navigate',
+        paragraphs: [
+          'The dashboard brings the current role, unread information and upcoming events into one hierarchy. A career appointment is treated as an actionable item rather than another number in a menu. This establishes a clear entry point while the persistent sidebar keeps the other services available.',
+          'Design choice: show the immediate situation first; keep navigation predictable across screens.'
+        ],
+        figure: { src: '/assets/projects/iprof-dashboard-870b31adf6dea4f0-1280.webp', alt: 'Annotated iProf dashboard: situation summary, next career appointment and deadlines', caption: 'Dashboard — situation summary, next career appointment, upcoming deadlines.' },
+        quote: 'Show the immediate situation first; keep navigation predictable across screens.'
+      },
+      {
+        label: '02 / Time', heading: 'Give time and priorities a visible shape',
+        paragraphs: [
+          'The career view uses a timeline and a next-step card to make progression easier to read. The mobility presentation complements it with an ordered list of preferences, campaign information and a calendar — complementary views of a process, not evidence that the underlying career calculations or administrative rules have been validated.',
+          'Design choice: separate what is happening now, what comes next and what the person can prepare.'
+        ],
+        figure: { src: '/assets/projects/iprof-career-6d2215dad36f02e5-1280.webp', alt: 'Career screen with progression cards and a visible career timeline', caption: 'Career — a trajectory and a next-step card, instead of a wall of numbers.' }
+      },
+      {
+        label: '03 / Context', heading: 'Keep supporting information close to the task',
+        paragraphs: [
+          'Documents are organized around categories, search and visible status; the messaging screen follows the same logic with a prioritized inbox and conversation threads. The point is to reduce the need to reconstruct context when moving from a deadline to a document or a message.',
+          'Design choice: expose state and context; do not make the person remember information from another screen.'
+        ],
+        figure: { src: '/assets/projects/iprof-documents-abc7218757bbb00b-1280.webp', alt: 'Document screen with categories, search, expiry status and document actions', caption: 'Documents — categories, search and visible status, next to the task.' }
+      },
+      {
+        label: '04 / The system', heading: 'A shared visual language, not eleven unrelated screens',
+        paragraphs: [
+          'The presentation uses a blue-led palette, restrained surfaces, persistent navigation and a repeated card hierarchy. Typography separates the page’s purpose from operational information. The mobile and dark-theme presentations show how the same hierarchy adapts to narrower screens and another contrast context.',
+          'What a production handoff should verify: keyboard order and visible focus; reflow at narrow widths and high zoom; empty, loading and expired states; server-side authorization and real administrative rules; usability tests with the intended staff and an accessibility audit of the implemented application.'
+        ],
+        links: [
+          { label: 'Supplied presentation (Google Drive)', url: 'https://drive.google.com/drive/folders/15kwqtMb1Kkie324cIn-g3a04owKM88xy' }
+        ],
+        note: 'The project is a personal interface redesign with fictitious data. It does not claim institutional commissioning, production deployment, measured business results or independently certified accessibility.'
+      }
+    ]
   },
   {
     id: 'colorflow', verb: 'timeless.', title: 'Colorflow', summary: 'A small creative tool in the Minecraft universe.', category: 'Creative tool · Minecraft', year: '2025',
-    photo: 'assets/notes/colorflow-cover.webp', visualCaption: 'Minecraft · Creative tool', visualTone: 'colorflow',
-    deck: 'A personal experiment in bringing a creative workflow into a place people already know: a world made of blocks, colour and possibility.',
+    deck: 'Pick a colour, find the blocks that match, compose a gradient you can actually build.',
+    visualTone: 'colorflow', visualMark: 'Color\nflow', visualCaption: 'Fabric · Client',
     sections: [
-      { label: 'A tool', heading: 'Let the idea stay in focus.', paragraphs: ['Colorflow is a creative tool project for Minecraft. I wanted its identity to feel at home in a playful, block-built world, while keeping the interface itself clear enough to get out of the way.', 'This entry keeps the original portfolio description intentionally concise: a creative tool, made around Minecraft. The project page is the source for its current features and availability.'] },
-      { label: 'Explore', heading: 'Find the project.', paragraphs: ['The project is listed on Modrinth.'], links: [ { label: 'View Colorflow on Modrinth', url: 'https://modrinth.com/mod/colorflow' } ] },
-    ],
+      {
+        label: '01 / The idea', heading: 'A visual idea, turned into a buildable palette',
+        paragraphs: [
+          'Colorflow is my in-game colour and gradient tool for Minecraft builders. It connects a colour picker with actual block choices, so a visual idea can become a palette you can build with — without leaving the game or alt-tabbing into a spreadsheet of block IDs.',
+          'The heart of it is a real colour-science matcher: CIEDE2000 distance between the target colour and the block palette, giving the nine closest block matches for any colour you can point at.'
+        ]
+      },
+      {
+        label: '02 / The tool', heading: 'Picker, matcher, gradient',
+        paragraphs: [
+          'A visual picker with RGB and HEX inputs, block filters and an eyedropper that samples any block in the world. The nine-block result list updates as you refine the colour; block IDs copy to the clipboard, or fill the hotbar in creative mode.',
+          'The gradient workspace is the second half of the tool: build adjustable gradients with real block previews, then copy or use the palette. Two tabs — matching and transitions — covering the two moments every builder knows: choosing the blocks, and making them flow into each other.'
+        ],
+        links: [
+          { label: 'Colorflow on Modrinth', url: 'https://modrinth.com/mod/colorflow' }
+        ]
+      },
+      {
+        label: '03 / The limits', heading: 'An aid, not a guarantee',
+        paragraphs: [
+          'Colour differences are a selection aid, not a guarantee of an identical appearance under every shader, biome tint or resource pack. The tool computes honest distances; the world still decides how they look at golden hour.',
+          'Screenshots on the release page can show an earlier interface — the current release notes list the exact options. A small tool, documented carefully, ages better than a big promise.'
+        ],
+        note: 'Install the matching Fabric release from Modrinth with its required dependencies, then use the Colorflow key binding to open the picker.'
+      }
+    ]
   },
   {
     id: 'built-worlds', verb: 'soulful.', title: 'Built worlds', summary: 'A community project, made block by block.', category: 'Minecraft · Community', year: 'Ongoing',
-    photo: 'assets/notes/built-worlds-cover.webp', visualCaption: 'BuildTheEarth France', visualTone: 'built-worlds',
-    deck: 'Some digital places are not designed by one person. They grow through shared effort, one careful decision and one block at a time.',
+    deck: 'One block per metre, one bridge at a time — a community project, made block by block.',
+    visualTone: 'built', visualMark: 'Built\nworlds', visualCaption: 'BuildTheEarth · France',
     sections: [
-      { label: 'The feeling', heading: 'A world belongs to its builders.', paragraphs: ['Built worlds is my note for the collaborative side of Minecraft: the long, patient work of making places together. A single structure is a detail; a shared landscape becomes a record of everyone who helped shape it.', 'The original portfolio points to BuildTheEarth, a community project. This page does not claim an official role or affiliation; it is a reflection on the kind of communal making that keeps bringing me back to the game.'] },
-      { label: 'Explore', heading: 'See the wider project.', paragraphs: ['Learn more about the community at its official website.'], links: [ { label: 'Visit BuildTheEarth', url: 'https://buildtheearth.net/' } ] },
-    ],
+      {
+        label: '01 / The community', heading: 'Rebuilding the world at one block per metre',
+        paragraphs: [
+          'BuildTheEarth is a collaborative community rebuilding the planet in Minecraft at the scale of one block per metre. In France, the community organises large collective projects — and in September 2026, the Muséum de Toulouse invited BTE France to recreate the museum itself in Minecraft, with a public project running from 14 September 2026 to 1 February 2027 and a first-stone ceremony announced for 2 October.',
+          'I contribute builds, conventions and tooling to this community. My most visible piece so far stands in Toulouse: the Pont Neuf.'
+        ]
+      },
+      {
+        label: '02 / The Pont Neuf', heading: 'The bridge in the museum’s photograph',
+        paragraphs: [
+          'The Muséum de Toulouse’s Minecraft feature ends with a photograph credited to BTE France — and it shows my Minecraft recreation of Toulouse’s Pont Neuf. Seeing this build included in the Muséum’s coverage of the community is a meaningful credit, and a great way to connect a personal build with Toulouse’s architectural heritage.',
+          'To be precise about the scope: the photograph documents my Pont Neuf recreation; it does not mean that I built the Muséum project or represent BTE France. The museum’s image credit reads “BTE France.” The build is mine; the community work is collective.'
+        ],
+        quote: 'A personal build, a collective project, and a photograph published by a museum — block by block, things connect.'
+      },
+      {
+        label: '03 / The craft', heading: 'Conventions so the world stays coherent',
+        paragraphs: [
+          'At one block per metre, every street sign, every railing, every roof pitch becomes a decision — and a community that rebuilds the world needs shared answers. I maintain an unofficial documentation site for building conventions around BTE France: road infrastructure, public transport and railways, buildings, street furniture, flags, logos and signs.',
+          'The purpose is simple: make recurring decisions easier to find and discuss, instead of leaving every reference scattered across conversations. Unofficial, in French, and open to proposals — exactly how community documentation should work.'
+        ],
+        links: [
+          { label: 'BTE France building guidelines', url: 'https://maxlananas.github.io/bte-fr-normalisation/' }
+        ]
+      },
+      {
+        label: '04 / Credits', heading: 'Sources and image credits',
+        paragraphs: [
+          'The event details and photograph are published by the Muséum de Toulouse. The photograph retains its published “BTE France” credit; image rights remain with their respective owners. BuildTheEarth France is a collaborative community — visit its official site for the project and participation information.'
+        ],
+        sources: [
+          { label: 'Photographie publiée par le Muséum (crédit BTE France)', outlet: 'Muséum de Toulouse', url: 'https://museum.toulouse-metropole.fr/wp-content/uploads/sites/6/2026/09/1000047330.jpg' },
+          { label: 'BuildTheEarth — the global project', outlet: 'BuildTheEarth', url: 'https://buildtheearth.net/' }
+        ]
+      }
+    ]
   },
   {
     id: 'riptide', verb: '', title: 'Riptide', summary: 'A web experiment that started with a simple question.', category: 'Open source · Web app', year: '2025',
-    photo: null, visualMark: 'Riptide', visualCaption: 'Schematic converter · Minecraft', visualTone: 'riptide',
-    deck: 'Make it. Then see what it becomes. Riptide is a small web project from a longer collection of experiments and useful things.',
+    deck: 'A build does not stay portable forever. Riptide remaps it across 34 versions of Minecraft.',
+    visualTone: 'riptide', visualMark: 'Riptide', visualCaption: 'Free schematic converter · b1.8.1 → 26.2',
     sections: [
-      { label: 'The experiment', heading: 'Begin before you have every answer.', paragraphs: ['Riptide began as a web-app experiment: make a real thing, put it in the world, and let the next question come from using it. The existing portfolio describes it as an open-source web app.', 'Rather than inventing a feature list here, this note points directly to the live project. The idea behind the last line of the list is simple: make it, then keep learning from it.'] },
-      { label: 'Visit', heading: 'See it in context.', paragraphs: ['The link opens the current web project.'], links: [ { label: 'Open the Riptide project', url: 'https://allofmyblocks.onrender.com/' } ] },
-    ],
-  },
+      {
+        label: '01 / The question', heading: 'What happens to a build when the version changes?',
+        paragraphs: [
+          'A castle made in 1.21 that friends still play in 1.12. A redstone farm downgraded to 1.8 for a legacy server. An old schematic modernised for a new map. Sharing a build across Minecraft versions means mapping blocks between versions — tedious, error-prone, and exactly the kind of chore a tool should do.',
+          'Riptide is my free web converter for Minecraft builds: upload a build file, choose a target version, download the converted result. No installation, no account, no conversion limit. Conversions run on the server and usually finish in a few seconds.'
+        ],
+        links: [
+          { label: 'Open Riptide (English/French interface)', url: 'https://allofmyblocks.onrender.com/' }
+        ]
+      },
+      {
+        label: '02 / The tool', heading: '34 versions, from b1.8.1 to 26.2',
+        paragraphs: [
+          'It accepts .schem, .schematic, .litematic, .mcworld, .mcstructure, .nbt and .zip files, and converts between 34 versions, from beta 1.8.1 to 26.2. Litematica files are handled region by region; vanilla structure-block .nbt templates work as input or output. The result screen states how many blocks had no equivalent — and which ones.',
+          'Very large builds wait in a queue and the progress bar shows the real position. Uploads are limited to 512 MB, and uploads, results and metadata are deleted automatically within 15 minutes — download the result straight away, and keep the original until the converted build has been checked in-game.'
+        ],
+        quote: 'Keep no trace of the work: uploads, results and metadata are deleted within 15 minutes.'
+      },
+      {
+        label: '03 / The honest part', heading: 'A best-effort remapping, not a guarantee',
+        paragraphs: [
+          'Blocks that do not exist in the target version are replaced with their closest visual or functional equivalent. Modded blocks, custom block states and datapack-specific content may not survive the trip. The tool reports what it could not map instead of hiding it.',
+          'Conversions run one at a time on a free-tier server — typical builds take seconds, builds above roughly 100 MB can take much longer. And Riptide is an independent fan tool: it is not affiliated with, or endorsed by, Mojang or Microsoft.'
+        ],
+        note: 'FAQ — How do I convert a schematic from 1.20 to 1.12? Upload the .schem or .litematic file, select 1.12 as the target version, start the conversion, and Riptide remaps the blocks that changed into a ready-to-use file.'
+      }
+    ]
+  }
 ];
 
-const notesList = document.querySelector('.notes-list');
-const preview = document.querySelector('.cursor-preview');
-const previewPhoto = document.querySelector('.cursor-preview__photo');
-const previewDither = document.querySelector('.cursor-preview__dither');
-const previewChaos = document.querySelector('.cursor-preview__chaos');
-const previewArt = document.querySelector('.cursor-preview__art');
-const previewCaption = document.querySelector('.cursor-preview__caption span');
-const articleDialog = document.querySelector('.article-dialog');
-const articleShell = document.querySelector('.article-shell');
-const closeButton = document.querySelector('.article-close');
-let activeStory = null;
-let activeTrigger = null;
 let storyTransitioning = false;
 let previewFrame = 0;
 let previewSwapToken = 0;
@@ -706,13 +1074,16 @@ function linkMarkup(link) {
 
 function sectionMarkup(section) {
   const paragraphs = (section.paragraphs || []).map((paragraph) => `<p>${escapeHTML(paragraph)}</p>`).join('');
+  const figure = section.figure
+    ? `<figure class="article-figure"><img src="${escapeHTML(section.figure.src)}" alt="${escapeHTML(section.figure.alt || '')}" loading="lazy"><span class="article-figure__dither" aria-hidden="true"></span><figcaption>${escapeHTML(section.figure.caption || '')}</figcaption></figure>`
+    : '';
   const quote = section.quote ? `<blockquote class="article-pullquote">${escapeHTML(section.quote)}</blockquote>` : '';
   const links = section.links?.length ? `<div class="article-links">${section.links.map(linkMarkup).join('')}</div>` : '';
   const sources = section.sources?.length
     ? `<div class="article-sources">${section.sources.map((source) => `<a href="${escapeHTML(source.url)}" target="_blank" rel="noreferrer"><span>${escapeHTML(source.label)}</span><span>${escapeHTML(source.outlet)} <img src="/assets/icons/arrow-up-right.svg" alt=""></span></a>`).join('')}</div>`
     : '';
   const note = section.note ? `<p class="article-note">${escapeHTML(section.note)}</p>` : '';
-  return `<section class="article-section"><p class="article-section__label">${escapeHTML(section.label)}</p><div class="article-section__content"><h2>${escapeHTML(section.heading)}</h2>${paragraphs}${quote}${links}${sources}${note}</div></section>`;
+  return `<section class="article-section"><p class="article-section__label">${escapeHTML(section.label)}</p><div class="article-section__content"><h2>${escapeHTML(section.heading)}</h2>${paragraphs}${figure}${quote}${links}${sources}${note}</div></section>`;
 }
 
 function renderStory(story) {
@@ -864,3 +1235,21 @@ const field = document.querySelector('.field');
 if (field) mountField(field, field.closest('.panel--intro'));
 const bridgeCanvas = document.querySelector('.bridge-canvas');
 if (bridgeCanvas) mountBridge(bridgeCanvas, bridgeCanvas.closest('.dither-bridge'));
+const footerScene = document.querySelector('.footer-scene');
+if (footerScene) mountFooterScene(footerScene);
+
+/* Notes settle into place as the list enters the viewport. */
+if (!prefersReducedMotion && 'IntersectionObserver' in window) {
+  const rows = [...document.querySelectorAll('.note-row')];
+  rows.forEach((row) => row.classList.add('is-entering'));
+  const rowObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      const row = entry.target;
+      row.style.transitionDelay = `${(rows.indexOf(row) % 4) * 80}ms`;
+      row.classList.add('is-revealed');
+      rowObserver.unobserve(row);
+    });
+  }, { threshold: .12 });
+  rows.forEach((row) => rowObserver.observe(row));
+}
