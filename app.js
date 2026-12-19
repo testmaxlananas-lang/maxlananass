@@ -307,22 +307,24 @@ function mountBridgeField(canvas, host) {
     const inkWidth = .68;
     if (progress >= inkWidth) return -1;
     const position = progress / inkWidth;
-    return .78 - position * .34;
+    // A shallow shoulder keeps the black mass feeling inherited from the hero;
+    // the curve then releases it into the paper instead of making a straight
+    // triangular cut.
+    return .73 + .12 * Math.sin(position * Math.PI * .9) - .31 * Math.pow(position, .86);
   }
 
-  function cellIsInk(col, row) {
+  function cellState(col, row) {
     const boundary = bridgeBoundary(col);
-    if (boundary < 0) return false;
+    if (boundary < 0) return null;
 
     const position = (row + .5) / Math.max(1, rows);
-    const fadeStart = boundary - .045;
-    const fadeEnd = boundary + .145;
-    if (position <= fadeStart) return true;
-    if (position > fadeEnd) return false;
+    const fadeStart = boundary - .055;
+    const fadeEnd = boundary + .23;
+    if (position <= fadeStart) return 'solid';
+    if (position > fadeEnd) return null;
 
     const density = clamp((fadeEnd - position) / (fadeEnd - fadeStart), 0, 1);
-    if (density > .98) return true;
-    return BAYER4[(row % 4) * 4 + (col % 4)] / 15 < density;
+    return BAYER4[(row % 4) * 4 + (col % 4)] / 15 < density ? 'dither' : null;
   }
 
   function rebuild() {
@@ -335,7 +337,7 @@ function mountBridgeField(canvas, host) {
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
 
-    cell = clamp(Math.round(width / 115), 9, 18);
+    cell = clamp(Math.round(width / 180), 6, 10);
     cols = Math.ceil(width / cell);
     rows = Math.ceil(height / cell);
     paint();
@@ -349,9 +351,16 @@ function mountBridgeField(canvas, host) {
 
     for (let row = 0; row < rows; row += 1) {
       for (let col = 0; col < cols; col += 1) {
-        if (!cellIsInk(col, row)) continue;
+        const state = cellState(col, row);
+        if (!state) continue;
         context.fillStyle = INK;
-        context.fillRect(col * cell, row * cell, cell + .35, cell + .35);
+        if (state === 'solid') {
+          context.fillRect(col * cell, row * cell, cell + .35, cell + .35);
+        } else {
+          const dot = Math.max(2, Math.round(cell * .64));
+          const inset = (cell - dot) / 2;
+          context.fillRect(col * cell + inset, row * cell + inset, dot, dot);
+        }
       }
     }
 
@@ -359,8 +368,8 @@ function mountBridgeField(canvas, host) {
     // the hero field. They make the dither read as a system rather than noise.
     for (let row = 0; row <= rows; row += 1) {
       for (let col = 0; col <= cols; col += 1) {
-        const ink = cellIsInk(clamp(col, 0, cols - 1), clamp(row, 0, rows - 1));
-        context.fillStyle = ink ? 'rgba(242, 241, 236, .2)' : 'rgba(17, 17, 9, .13)';
+        const state = cellState(clamp(col, 0, cols - 1), clamp(row, 0, rows - 1));
+        context.fillStyle = state ? 'rgba(242, 241, 236, .2)' : 'rgba(17, 17, 9, .13)';
         context.fillRect(col * cell - 1, row * cell - 1, 2, 2);
       }
     }
