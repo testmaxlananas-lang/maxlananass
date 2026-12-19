@@ -40,141 +40,57 @@ h1, h2, h3, p, figure { margin: 0; }
 .hero-scroll i { display: block; width: 38px; height: 1px; background: currentColor; transform-origin: left; transition: transform .3s var(--ease); }
 .hero-scroll:hover i { transform: scaleX(1.4); }
 
-/* The hand-off between the intro and the index. It is deliberately its own
-   composition: one dark field, a controlled pixel edge, and a small signal
-   that pulls the eye into the paper below. */
+/* The hand-off between the intro and the index is deliberately quiet. The
+   canvas below uses the same square registration language as the hero, but
+   lets the paper stay continuous instead of cutting white islands into ink. */
 .notes-page { position: relative; overflow: clip; background: var(--paper); }
 .dither-bridge {
   position: relative;
   z-index: 1;
   width: 100%;
-  height: clamp(250px, 27vw, 390px);
+  height: clamp(210px, 21vw, 310px);
   margin-top: -1px;
   overflow: hidden;
   background: var(--paper);
   isolation: isolate;
 }
-.bridge-stage {
+.bridge-field {
   position: absolute;
   inset: 0;
-  overflow: hidden;
-  color: var(--paper);
-  background: #11120f;
-  clip-path: polygon(0 0, 100% 0, 100% 53%, 91% 53%, 91% 60%, 77% 60%, 77% 68%, 63% 68%, 63% 75%, 48% 75%, 48% 82%, 32% 82%, 32% 89%, 16% 89%, 16% 94%, 0 94%);
-}
-.bridge-stage::before {
-  content: "";
-  position: absolute;
-  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
   pointer-events: none;
-  opacity: .24;
-  background-image: radial-gradient(circle, rgba(242,241,236,.78) .7px, transparent .8px);
-  background-position: 1px 1px;
-  background-size: 18px 18px;
-  mix-blend-mode: screen;
 }
-.bridge-stage::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  top: clamp(26px, 3.2vw, 46px);
-  left: var(--gutter);
-  right: var(--gutter);
-  height: 1px;
-  background: rgba(242,241,236,.28);
-  transform-origin: left;
-  animation: bridge-rule-in .9s var(--ease) both;
-}
-.bridge-stage__pattern {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: .12;
-  background-image: linear-gradient(90deg, rgba(242,241,236,.36) 1px, transparent 1px), linear-gradient(rgba(242,241,236,.36) 1px, transparent 1px);
-  background-position: var(--gutter) 0;
-  background-size: clamp(120px, 14vw, 220px) 100%, 100% 48px;
-  mask-image: linear-gradient(to bottom, transparent 0%, black 25%, transparent 76%);
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 25%, transparent 76%);
-}
-.bridge-stage__topline {
+.bridge-caption {
   position: absolute;
   z-index: 2;
-  top: clamp(26px, 3.2vw, 46px);
-  left: var(--gutter);
   right: var(--gutter);
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
+  bottom: 18px;
+  left: var(--gutter);
+  display: flex;
+  justify-content: space-between;
   gap: 20px;
-  color: rgba(242,241,236,.72);
-  font: 9px var(--mono);
+  padding-top: 9px;
+  border-top: 1px solid currentColor;
+  color: var(--paper);
+  font: 8px var(--mono);
   letter-spacing: .11em;
   line-height: 1;
   text-transform: uppercase;
+  mix-blend-mode: difference;
 }
-.bridge-stage__topline > :last-child { justify-self: end; }
-.bridge-stage__label { color: rgba(242,241,236,.42); }
-.bridge-stage__content {
-  position: absolute;
-  z-index: 2;
-  top: clamp(82px, 8.5vw, 126px);
-  left: var(--gutter);
+.bridge-caption i {
+  display: inline-block;
+  width: 24px;
+  height: 1px;
+  margin: 0 0 3px 7px;
+  background: currentColor;
+  transform-origin: left;
+  transition: transform .3s var(--ease);
 }
-.bridge-stage__eyebrow {
-  display: block;
-  margin-bottom: clamp(15px, 1.8vw, 25px);
-  color: rgba(242,241,236,.58);
-  font: 9px var(--mono);
-  letter-spacing: .14em;
-  text-transform: uppercase;
-}
-.bridge-stage__title {
-  font-size: clamp(51px, 7.8vw, 122px);
-  font-weight: 400;
-  line-height: .82;
-  letter-spacing: -.085em;
-}
-.bridge-stage__title em { color: rgba(242,241,236,.45); font-style: normal; }
-.bridge-stage__aside {
-  position: absolute;
-  z-index: 2;
-  top: 39%;
-  right: var(--gutter);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: rgba(242,241,236,.7);
-  font: 8px var(--mono);
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-.bridge-stage__aside i { display: block; width: 32px; height: 1px; background: currentColor; }
-.bridge-stage__signal {
-  position: absolute;
-  z-index: 3;
-  left: 50%;
-  bottom: 22%;
-  display: flex;
-  gap: 5px;
-  transform: translateX(-50%);
-}
-.bridge-stage__signal span { display: block; width: 10px; height: 10px; }
-.bridge-stage__signal span:first-child { background: #1646df; }
-.bridge-stage__signal span:last-child { background: #a7f18b; }
-.bridge-stage__signal::after {
-  content: "";
-  position: absolute;
-  top: calc(100% + 7px);
-  left: 50%;
-  width: 1px;
-  height: 24px;
-  background: rgba(242,241,236,.58);
-  transform: translateX(-50%);
-  transform-origin: top;
-  animation: bridge-signal-pulse 2.6s ease-in-out infinite;
-}
-@keyframes bridge-rule-in { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
-@keyframes bridge-signal-pulse { 0%, 100% { opacity: .35; transform: translateX(-50%) scaleY(.65); } 50% { opacity: 1; transform: translateX(-50%) scaleY(1); } }
+.dither-bridge:hover .bridge-caption i { transform: scaleX(1.4); }
 .notes-header { position: relative; padding: 20px var(--gutter) clamp(54px, 9vw, 132px); }
 .notes-kicker { display: flex; justify-content: space-between; gap: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); font: 9px var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 .notes-heading { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 31%); align-items: end; column-gap: 6vw; row-gap: 21px; padding: clamp(56px, 9vw, 132px) 0 0; }
@@ -608,43 +524,22 @@ h1, h2, h3, p, figure { margin: 0; }
   #notes-archive .note-row__arrow img { transition: none; }
 }
 
-/* Bridge-specific small-screen composition. The archive starts immediately
-   after this seam, so the transition keeps its hierarchy instead of becoming
-   a tall decorative block. */
+/* Bridge-specific small-screen composition. Keep the same quiet seam on
+   narrow screens; only the grid density and caption need to tighten. */
 @media (max-width: 760px) {
-  .dither-bridge {
-    height: clamp(218px, 38vw, 285px);
-  }
-  .bridge-stage {
-    clip-path: polygon(0 0, 100% 0, 100% 57%, 88% 57%, 88% 65%, 73% 65%, 73% 73%, 57% 73%, 57% 81%, 40% 81%, 40% 88%, 21% 88%, 21% 94%, 0 94%);
-  }
-  .bridge-stage__topline {
-    grid-template-columns: 1fr auto;
-    gap: 12px;
-    font-size: 8px;
-  }
-  .bridge-stage__label { display: none; }
-  .bridge-stage__content { top: clamp(72px, 12vw, 94px); }
-  .bridge-stage__eyebrow { margin-bottom: 14px; font-size: 8px; }
-  .bridge-stage__title { font-size: clamp(48px, 12vw, 78px); }
-  .bridge-stage__aside {
-    top: 42%;
+  .dither-bridge { height: clamp(190px, 44vw, 260px); }
+  .bridge-caption {
     right: var(--gutter);
-    bottom: auto;
-    gap: 8px;
+    bottom: 14px;
+    left: var(--gutter);
+    gap: 12px;
+    padding-top: 8px;
     font-size: 7px;
-    transform: none;
+    letter-spacing: .08em;
   }
-  .bridge-stage__aside i { width: 22px; }
-  .bridge-stage__signal { bottom: 24%; }
-  .bridge-stage__signal span { width: 8px; height: 8px; }
-  .bridge-stage__signal::after { height: 17px; top: calc(100% + 5px); }
+  .bridge-caption i { width: 18px; margin-left: 5px; }
 }
 
 @media (max-width: 420px) {
-  .bridge-stage__topline { font-size: 7px; letter-spacing: .08em; }
-  .bridge-stage__content { top: 69px; }
-  .bridge-stage__title { font-size: clamp(43px, 12vw, 58px); }
-  .bridge-stage__aside { display: none; }
-  .bridge-stage__signal { bottom: 25%; }
+  .bridge-caption { font-size: 6px; letter-spacing: .06em; }
 }

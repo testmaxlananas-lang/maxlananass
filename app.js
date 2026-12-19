@@ -286,6 +286,100 @@ function mountField(canvas, host) {
 }
 
 /* ======================================================================== */
+/* Dithered hand-off                                                        */
+/*                                                                           */
+/* This is intentionally built with the same crisp cell language as the hero. */
+/* The paper is painted first and ink only ever grows into it, so there are   */
+/* no accidental white cut-outs trapped inside the transition.                */
+/* ======================================================================== */
+
+function mountBridgeField(canvas, host) {
+  const context = canvas.getContext('2d');
+  let width = 0;
+  let height = 0;
+  let cell = 14;
+  let cols = 0;
+  let rows = 0;
+  let dpr = 1;
+
+  function bridgeBoundary(col) {
+    const progress = col / Math.max(1, cols - 1);
+    const inkWidth = .68;
+    if (progress >= inkWidth) return -1;
+    const position = progress / inkWidth;
+    return .78 - position * .34;
+  }
+
+  function cellIsInk(col, row) {
+    const boundary = bridgeBoundary(col);
+    if (boundary < 0) return false;
+
+    const position = (row + .5) / Math.max(1, rows);
+    const fadeStart = boundary - .045;
+    const fadeEnd = boundary + .145;
+    if (position <= fadeStart) return true;
+    if (position > fadeEnd) return false;
+
+    const density = clamp((fadeEnd - position) / (fadeEnd - fadeStart), 0, 1);
+    if (density > .98) return true;
+    return BAYER4[(row % 4) * 4 + (col % 4)] / 15 < density;
+  }
+
+  function rebuild() {
+    const rect = host.getBoundingClientRect();
+    width = Math.max(1, Math.round(rect.width));
+    height = Math.max(1, Math.round(rect.height));
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    canvas.style.width = `${width}px`;
+    canvas.style.height = `${height}px`;
+
+    cell = clamp(Math.round(width / 115), 9, 18);
+    cols = Math.ceil(width / cell);
+    rows = Math.ceil(height / cell);
+    paint();
+  }
+
+  function paint() {
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.clearRect(0, 0, width, height);
+    context.fillStyle = '#f2f1ec';
+    context.fillRect(0, 0, width, height);
+
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        if (!cellIsInk(col, row)) continue;
+        context.fillStyle = INK;
+        context.fillRect(col * cell, row * cell, cell + .35, cell + .35);
+      }
+    }
+
+    // Registration ticks are present on both sides of the seam, just like in
+    // the hero field. They make the dither read as a system rather than noise.
+    for (let row = 0; row <= rows; row += 1) {
+      for (let col = 0; col <= cols; col += 1) {
+        const ink = cellIsInk(clamp(col, 0, cols - 1), clamp(row, 0, rows - 1));
+        context.fillStyle = ink ? 'rgba(242, 241, 236, .2)' : 'rgba(17, 17, 9, .13)';
+        context.fillRect(col * cell - 1, row * cell - 1, 2, 2);
+      }
+    }
+  }
+
+  if ('ResizeObserver' in window) {
+    let resizeFrame = 0;
+    new ResizeObserver(() => {
+      if (resizeFrame) cancelAnimationFrame(resizeFrame);
+      resizeFrame = requestAnimationFrame(() => { resizeFrame = 0; rebuild(); });
+    }).observe(host);
+  } else {
+    window.addEventListener('resize', rebuild);
+  }
+
+  rebuild();
+}
+
+/* ======================================================================== */
 /* Notes — image-led index, cursor preview, and fullscreen editorial stories */
 /* ======================================================================== */
 
@@ -728,3 +822,5 @@ syncNavigationDock();
 buildRows();
 const field = document.querySelector('.field');
 if (field) mountField(field, field.closest('.panel--intro'));
+const bridgeField = document.querySelector('.bridge-field');
+if (bridgeField) mountBridgeField(bridgeField, bridgeField.closest('.dither-bridge'));
