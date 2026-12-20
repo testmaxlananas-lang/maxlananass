@@ -9,7 +9,7 @@
     "build": "npm run plates:build && npm run notes:build",
     "dev": "npm run build && node server.mjs",
     "start": "node server.mjs",
-    "check": "node --check server.mjs && node --check app.js && node --check tools/build-plates.mjs && node --check tools/build-note-art.mjs"
+    "check": "node --check server.mjs && node --check app.js && node --check tools/build-plates.mjs && node --check tools/build-note-art.mjs && node tools/verify-runtime.mjs"
   },
   "engines": {
     "node": ">=20"

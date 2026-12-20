@@ -663,7 +663,7 @@ const STORIES = [
       {
         label: '01 / Le contexte', heading: 'Quand les salles de classe deviennent invivables',
         paragraphs: [
-          'Automne 2026 en Guadeloupe : la chaleur dans les classes, les sargasses qui rendent malade, des conditions d’étudiaction impossibles — le mot est de Libération. Les lycéens se mobilisent, les cours reprennent parfois, les revendications persistent, et la mobilisation gagne du terrain d’un établissement à l’autre.',
+          'Automne 2026 en Guadeloupe : la chaleur dans les classes, les sargasses qui rendent malade, des conditions d’étude impossibles — le mot est de Libération. Les lycéens se mobilisent, les cours reprennent parfois, les revendications persistent, et la mobilisation gagne du terrain d’un établissement à l’autre. Pour notre communauté scolaire, il s’agissait de faire entendre la voix de près de 900 élèves.',
           'Ce texte est un témoignage à la première personne, pas un reportage. Je raconte ce que j’ai vécu en représentant les élèves de mon lycée pendant cette séquence : les assemblées, les négociations, les moments de tension et les reprises de cours.'
         ],
         note: 'Les faits d’actualité sont documentés par les sept articles de presse rassemblés plus bas ; mon rôle est de témoigner, pas de les réécrire.'
@@ -671,8 +671,13 @@ const STORIES = [
       {
         label: '02 / Le rôle', heading: 'Représenter, c’est d’abord écouter',
         paragraphs: [
-          'Un délégué ne parle pas pour lui : il porte une parole qui n’est pas la sienne, et cette responsabilité change la façon d’écouter. J’ai appris à faire le tour des classes avant de prendre la parole, à distinguer l’urgence ressentie de la demande précise, et à tenir une position quand la salle est divisée.',
-          'La colère des lycéens a fini par être entendue par le recteur. Ce qui m’a marqué, ce n’est pas la victoire d’un jour : c’est la mécanique lente de l’action collective — les décisions votées, les délais tenus ou non, la différence entre un communiqué et un changement concret.'
+          'Un délégué ne parle pas pour lui : il porte une parole qui n’est pas la sienne, et cette responsabilité change la façon d’écouter. J’ai appris à faire le tour des classes avant de prendre la parole, à distinguer l’urgence ressentie de la demande précise, et à tenir une position quand la salle est divisée. Représenter les autres, ce n’est pas parler à leur place : c’est écouter, repérer ce qui revient, puis formuler clairement ce qui attend encore une réponse.',
+          'Avec d’autres représentants lycéens, j’ai été reçu par Ary Chalus, président de Région, le recteur Gabriele Fioni et Earvin Pascal Sainsily, adjoint au maire de Sainte-Anne délégué à la jeunesse et à la prévention de la délinquance. Cette rencontre n’a pas tout réglé ; elle a rendu les prochaines étapes plus difficiles à ignorer. J’ai aussi dû lire plus attentivement les règles et le cadre légal : les droits des élèves, ce qu’une institution peut décider et ce qui doit se négocier.'
+        ],
+        links: [
+          { label: 'Nomination du recteur · Journal officiel', url: 'https://www.legifrance.gouv.fr/jorf/id/JORFTEXT000051690275' },
+          { label: 'Earvin Sainsily · Ville de Sainte-Anne', url: 'https://www.ville-sainteanne.fr/la-mairie/le-conseil-municipal/les-elus/les-adjoints/article/earvin-pascal-sainsily' },
+          { label: 'Des représentants lycéens reçus · Outre-mer La 1ère', url: 'https://la1ere.franceinfo.fr/guadeloupe/video-mobilisation-lyceenne-en-guadeloupe-plusieurs-etablissements-bloques-des-centaines-1745415.html' }
         ],
         quote: 'Représenter les élèves, ce n’est pas parler plus fort : c’est faire en sorte que chaque voix compte au bon moment.'
       },
@@ -715,8 +720,11 @@ const STORIES = [
       {
         label: '03 / L’écho', heading: 'Ce que le projet a provoqué',
         paragraphs: [
-          'Le projet a trouvé son public : des signalements réguliers, une utilisation par des habitants qui n’ont jamais ouvert un outil civic tech de leur vie, et des mentions dans les médias locaux. Je les mentionne en tant que créateur du projet — ce sont mes propres comptes rendus de sa portée, à lire comme tels.',
-          'Ce qui compte à mes yeux n’est pas la visibilité : c’est la constance. Un outil de signalement ne vaut que par la confiance qu’il entretient, signalement après signalement, semaine après semaine.'
+          'Le projet a trouvé son public : des milliers de vues, des signalements réguliers reçus, des demandes de partenariat — selon mes propres analytics et correspondances. Il a aussi été mentionné par un grand média guadeloupéen et par la chaîne WhatsApp Buzz’Actu. Je mentionne tout cela en tant que créateur du projet : ce sont mes propres comptes rendus de sa portée, à lire comme tels.',
+          'Ce qui compte à mes yeux n’est pas la visibilité : c’est la constance. Un outil de signalement ne vaut que par la confiance qu’il entretient, signalement après signalement, semaine après semaine. Un signalement est utile parce qu’il aide les gens à faire attention — mais il ne doit pas être confondu avec un avis officiel ou une enquête confirmée.'
+        ],
+        links: [
+          { label: 'Open Gwadloup Alert', url: 'https://gwadloup.onrender.com/' }
         ],
         quote: 'La seule question qui compte à la fin : est-ce que ça a changé quelque chose pour quelqu’un ?'
       }
@@ -726,7 +734,7 @@ const STORIES = [
     id: 'iprof', verb: 'carefully.', title: 'iProf, rethought', summary: 'An independent concept for a calmer, clearer teacher portal.', category: 'Interface design · Concept study', year: '2026',
     deck: 'An independent concept for a calmer, clearer teacher portal — eleven annotated visuals and a full walkthrough.',
     visualTone: 'iprof', visualMark: 'iProf\nrethought', visualCaption: 'Interface study · personal redesign',
-    photo: '/assets/projects/iprof-dashboard-870b31adf6dea4f0-1280.webp',
+    photo: 'assets/notes/iprof-cover.webp',
     sections: [
       {
         label: '00 / The context', heading: 'Make the next useful action easier to find',
@@ -777,7 +785,7 @@ const STORIES = [
   {
     id: 'colorflow', verb: 'timeless.', title: 'Colorflow', summary: 'A small creative tool in the Minecraft universe.', category: 'Creative tool · Minecraft', year: '2025',
     deck: 'Pick a colour, find the blocks that match, compose a gradient you can actually build.',
-    visualTone: 'colorflow', visualMark: 'Color\nflow', visualCaption: 'Fabric · Client',
+    photo: 'assets/notes/colorflow-cover.webp', visualTone: 'colorflow', visualMark: 'Color\nflow', visualCaption: 'Fabric · Client',
     sections: [
       {
         label: '01 / The idea', heading: 'A visual idea, turned into a buildable palette',
@@ -809,7 +817,7 @@ const STORIES = [
   {
     id: 'built-worlds', verb: 'soulful.', title: 'Built worlds', summary: 'A community project, made block by block.', category: 'Minecraft · Community', year: 'Ongoing',
     deck: 'One block per metre, one bridge at a time — a community project, made block by block.',
-    visualTone: 'built', visualMark: 'Built\nworlds', visualCaption: 'BuildTheEarth · France',
+    photo: 'assets/notes/built-worlds-cover.webp', visualTone: 'built', visualMark: 'Built\nworlds', visualCaption: 'BuildTheEarth · France',
     sections: [
       {
         label: '01 / The community', heading: 'Rebuilding the world at one block per metre',
@@ -883,6 +891,18 @@ const STORIES = [
   }
 ];
 
+const notesList = document.querySelector('.notes-list');
+const preview = document.querySelector('.cursor-preview');
+const previewPhoto = document.querySelector('.cursor-preview__photo');
+const previewDither = document.querySelector('.cursor-preview__dither');
+const previewChaos = document.querySelector('.cursor-preview__chaos');
+const previewArt = document.querySelector('.cursor-preview__art');
+const previewCaption = document.querySelector('.cursor-preview__caption span');
+const articleDialog = document.querySelector('.article-dialog');
+const articleShell = document.querySelector('.article-shell');
+const closeButton = document.querySelector('.article-close');
+let activeStory = null;
+let activeTrigger = null;
 let storyTransitioning = false;
 let previewFrame = 0;
 let previewSwapToken = 0;
