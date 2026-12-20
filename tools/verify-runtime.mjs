@@ -82,7 +82,8 @@ const elementsBySelector = {
   '.field': makeCanvas(() => counts.fieldPaints++),
   '.bridge-canvas': makeCanvas(() => counts.bridgePaints++),
   '.footer-sky': makeCanvas(() => counts.skyPaints++),
-  '.footer-land': makeCanvas(() => counts.landPaints++),
+  '.footer-land-back': makeCanvas(() => counts.landPaints++),
+  '.footer-land-front': makeCanvas(() => counts.landPaints++),
   '.bridge-marquee': makeElement(),
   '.bridge-marquee__track': makeElement(),
   '.footer-scene': makeElement(),
@@ -133,22 +134,20 @@ pass = ok(counts.skyPaints > 0, `5. footer sky painted — ${counts.skyPaints} p
 pass = ok(counts.landPaints > 0, `6. footer land painted — ${counts.landPaints} paints`) && pass;
 pass = ok((elementsBySelector['.bridge-marquee__track'].innerHTML || '').includes('Make it'), '7. marquee phrases built') && pass;
 
-/* Open the first story through the real click handler. */
-if (rowButtons.length) {
+/* Open every story through the real click handler. */
+const expectedTitles = ['FAWE-BIM', 'La voix des élèves', 'Gwadloup Alert', 'iProf, rethought', 'Colorflow', 'Built worlds', 'Riptide'];
+for (let i = 0; i < rowButtons.length; i += 1) {
   try {
-    const click = rowButtons[0]._listeners.click;
-    if (click) {
-      const result = click({ clientX: 10, clientY: 10 });
-      if (result?.then) await result;
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      const html = elementsBySelector['.article-shell'].innerHTML || '';
-      pass = ok(html.includes('article-cover') && html.includes('FAWE-BIM'), `8. article renders (first story) — ${html.length} chars`) && pass;
-    } else {
-      pass = ok(false, '8. article click handler missing') && pass;
-    }
+    const click = rowButtons[i]._listeners.click;
+    if (!click) { pass = ok(false, `8.${i} click handler missing`); continue; }
+    const result = click({ clientX: 10, clientY: 10 });
+    if (result?.then) await result;
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    const html = elementsBySelector['.article-shell'].innerHTML || '';
+    pass = ok(html.includes('article-cover') && html.includes(expectedTitles[i]), `8.${i + 1} article renders — ${expectedTitles[i]}`) && pass;
   } catch (error) {
     errors.push(error);
-    pass = ok(false, `8. article render threw: ${error.message}`) && pass;
+    pass = ok(false, `8.${i + 1} article render threw: ${error.message}`) && pass;
   }
 }
 

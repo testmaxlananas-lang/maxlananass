@@ -431,10 +431,12 @@ function mountBridge(canvas, host) {
 
 function mountFooterScene(host) {
   const skyCanvas = host.querySelector('.footer-sky');
-  const landCanvas = host.querySelector('.footer-land');
-  if (!skyCanvas || !landCanvas) return;
+  const backCanvas = host.querySelector('.footer-land-back');
+  const frontCanvas = host.querySelector('.footer-land-front');
+  if (!skyCanvas || !backCanvas || !frontCanvas) return;
   const sky = skyCanvas.getContext('2d');
-  const land = landCanvas.getContext('2d');
+  const landBack = backCanvas.getContext('2d');
+  const landFront = frontCanvas.getContext('2d');
 
   let width = 0;
   let height = 0;
@@ -510,19 +512,19 @@ function mountFooterScene(host) {
     }
   }
 
-  function paintLand() {
-    landCanvas.width = Math.round(width * dpr);
-    landCanvas.height = Math.round(height * dpr);
-    landCanvas.style.width = `${width}px`;
-    landCanvas.style.height = `${height}px`;
-    land.setTransform(dpr, 0, 0, dpr, 0, 0);
-    land.clearRect(0, 0, width, height);
+  function paintLand(target, canvasEl, layers) {
+    canvasEl.width = Math.round(width * dpr);
+    canvasEl.height = Math.round(height * dpr);
+    canvasEl.style.width = `${width}px`;
+    canvasEl.style.height = `${height}px`;
+    target.setTransform(dpr, 0, 0, dpr, 0, 0);
+    target.clearRect(0, 0, width, height);
     const cols = Math.ceil(width / cell);
     const rows = Math.ceil(height / cell);
     const rates = [.3, .62, 1];
     const densities = [.34, .6, 1];
-    land.fillStyle = INK;
-    for (let layer = 0; layer < 3; layer += 1) {
+    target.fillStyle = INK;
+    for (const layer of layers) {
       const lift = progress * 46 * rates[layer];
       for (let col = 0; col < cols; col += 1) {
         const x = col * cell;
@@ -539,7 +541,7 @@ function mountFooterScene(host) {
             density = .55 + depth * .15;
           }
           if (density <= 0) continue;
-          if (hashAt(col, row) < density * reveal) land.fillRect(x, y, cell, cell);
+          if (hashAt(col, row) < density * reveal) target.fillRect(x, y, cell, cell);
         }
       }
     }
@@ -547,7 +549,8 @@ function mountFooterScene(host) {
 
   function paint() {
     paintSky();
-    paintLand();
+    paintLand(landBack, backCanvas, [0, 1]);
+    paintLand(landFront, frontCanvas, [2]);
   }
 
   function rebuild() {
@@ -915,20 +918,28 @@ function escapeHTML(value) {
 }
 
 function buildRows() {
-  STORIES.forEach((story) => {
+  STORIES.forEach((story, index) => {
     const button = document.createElement('button');
     button.className = 'note-row';
     button.type = 'button';
     button.dataset.story = story.id;
     button.setAttribute('aria-label', `Open ${story.title}`);
 
+    const indexEl = document.createElement('span');
+    indexEl.className = 'note-row__index';
+    indexEl.setAttribute('aria-hidden', 'true');
+    indexEl.textContent = `${String(index + 1).padStart(2, '0')}.`;
+
     const main = document.createElement('span');
     main.className = 'note-row__main';
+    const prefix = document.createElement('span');
+    prefix.className = 'note-row__prefix';
+    prefix.textContent = story.verb ? `Make it ${story.verb}` : 'Make it.';
     const title = document.createElement('span');
     title.className = 'note-row__title';
     title.textContent = story.title;
     title.title = story.title;
-    main.append(title);
+    main.append(prefix, title);
 
     const side = document.createElement('span');
     side.className = 'note-row__side';
@@ -964,7 +975,7 @@ function buildRows() {
       mobileFigure.dataset.tone = story.visualTone;
       mobileFigure.textContent = story.visualMark.replace('\n', ' ');
     }
-    button.append(main, side, mobileFigure);
+    button.append(indexEl, main, side, mobileFigure);
     button.addEventListener('pointerenter', (event) => {
       if (event.pointerType === 'touch') return;
       showPreview(story, event.clientX, event.clientY);
@@ -1108,11 +1119,12 @@ function sectionMarkup(section) {
 
 function renderStory(story) {
   articleShell.lang = story.lang || 'en';
+  articleShell.dataset.tone = story.visualTone || '';
   articleShell.classList.remove('is-ready');
   const coverVisual = story.photo
     ? `<img class="article-cover__photo" src="${escapeHTML(story.photo)}" alt="" fetchpriority="high"><span class="article-cover__dither"></span>`
     : `<div class="article-cover__type" data-tone="${escapeHTML(story.visualTone || '')}" aria-label="${escapeHTML(story.visualCaption || story.title)}">${escapeHTML(story.visualMark || story.title).replaceAll('\n', '<br>')}<small>${escapeHTML(story.visualCaption || '')}</small></div>`;
-  articleShell.innerHTML = `<header class="article-cover" data-tone="${escapeHTML(story.visualTone || '')}">${coverVisual}<span class="article-cover__shade"></span><p class="article-cover__caption">${escapeHTML(story.category)} · ${escapeHTML(story.year)}</p><div class="article-cover__headline"><h1>${escapeHTML(story.title)}</h1><p>${escapeHTML(story.deck)}</p></div><span class="article-scroll-cue">Read the note</span></header><div class="article-body"><div class="article-deck"><p class="eyebrow">${story.verb ? `Make it ${escapeHTML(story.verb)}` : 'Make it.'}</p><p>${escapeHTML(story.summary)}</p></div>${story.sections.map(sectionMarkup).join('')}<footer class="article-end"><span>MaxLananas · Guadeloupe</span><a href="#notes" data-close-story>Back to all notes <img src="/assets/icons/arrow-up-right.svg" alt=""></a></footer></div>`;
+  articleShell.innerHTML = `<div class="article-progress" aria-hidden="true"><i></i></div><header class="article-cover" data-tone="${escapeHTML(story.visualTone || '')}">${coverVisual}<span class="article-cover__shade"></span><p class="article-cover__caption">${escapeHTML(story.category)} · ${escapeHTML(story.year)}</p><div class="article-cover__headline"><p class="article-cover__verb">${story.verb ? `Make it ${escapeHTML(story.verb)}` : 'Make it.'}</p><h1>${escapeHTML(story.title)}</h1><p>${escapeHTML(story.deck)}</p></div><span class="article-scroll-cue">Read the note</span></header><div class="article-body"><div class="article-deck"><p class="eyebrow">${escapeHTML(story.summary.length > 90 ? 'In summary' : 'The note')}</p><p>${escapeHTML(story.summary)}</p></div>${story.sections.map(sectionMarkup).join('')}<footer class="article-end"><span>End of note · ${escapeHTML(story.title)} · MaxLananas</span><a href="#notes" data-close-story>Back to all notes <img src="/assets/icons/arrow-up-right.svg" alt=""></a></footer></div>`;
 }
 
 function addTransitionType(story, fromRect, toRect, reverse = false) {
@@ -1257,6 +1269,14 @@ const bridgeCanvas = document.querySelector('.bridge-canvas');
 if (bridgeCanvas) mountBridge(bridgeCanvas, bridgeCanvas.closest('.dither-bridge'));
 const footerScene = document.querySelector('.footer-scene');
 if (footerScene) mountFooterScene(footerScene);
+
+/* Reading progress, printed as a pixel tape across the open article. */
+if (articleDialog) {
+  articleDialog.addEventListener('scroll', () => {
+    const max = articleDialog.scrollHeight - articleDialog.clientHeight;
+    articleShell.style.setProperty('--read', `${max > 0 ? (articleDialog.scrollTop / max) * 100 : 0}%`);
+  }, { passive: true });
+}
 
 /* Notes settle into place as the list enters the viewport. */
 if (!prefersReducedMotion && 'IntersectionObserver' in window) {
